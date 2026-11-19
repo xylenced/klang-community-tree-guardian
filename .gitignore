@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite database / backups (if any leftover from earlier prototype)
+*.db
+*.db-journal
+
+# Logs and OS/editor files
+npm-debug.log*
+.DS_Store
+Thumbs.db
