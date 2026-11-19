@@ -1,3 +1,49 @@
+-- Enable Row Level Security on all public tables
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.observations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.photographs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.faqs ENABLE ROW LEVEL SECURITY;
+
+-- Restrict direct anon/authenticated PostgREST access to the users table
+-- (Backend uses SUPABASE_SERVICE_ROLE_KEY and serves safe profiles via /api/auth/*)
+DROP POLICY IF EXISTS "Deny direct anon access to users" ON public.users;
+CREATE POLICY "Deny direct anon access to users"
+ON public.users
+FOR ALL
+TO anon, authenticated
+USING (false)
+WITH CHECK (false);
+
+-- Allow public read access on trees, observations, photographs, and faqs if needed
+DROP POLICY IF EXISTS "Public read trees" ON public.trees;
+CREATE POLICY "Public read trees"
+ON public.trees
+FOR SELECT
+TO anon, authenticated
+USING (true);
+
+DROP POLICY IF EXISTS "Public read observations" ON public.observations;
+CREATE POLICY "Public read observations"
+ON public.observations
+FOR SELECT
+TO anon, authenticated
+USING (true);
+
+DROP POLICY IF EXISTS "Public read photographs" ON public.photographs;
+CREATE POLICY "Public read photographs"
+ON public.photographs
+FOR SELECT
+TO anon, authenticated
+USING (true);
+
+DROP POLICY IF EXISTS "Public read faqs" ON public.faqs;
+CREATE POLICY "Public read faqs"
+ON public.faqs
+FOR SELECT
+TO anon, authenticated
+USING (true);
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- 1. USERS TABLE (Administrator and General Community roles + Loyalty Points)
