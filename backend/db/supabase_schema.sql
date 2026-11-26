@@ -157,7 +157,7 @@ CREATE TRIGGER trg_award_observation_points
 CREATE OR REPLACE FUNCTION public.protect_user_privileged_columns()
 RETURNS TRIGGER AS $$
 BEGIN
-    IF current_setting('role', true) <> 'service_role'
+    IF auth.role() IN ('anon', 'authenticated')
        AND NOT EXISTS (
            SELECT 1 FROM public.users
            WHERE user_id = auth.uid() AND role = 'Administrator'
