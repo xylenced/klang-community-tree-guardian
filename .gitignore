@@ -14,3 +14,8 @@ node_modules/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Frontend stuff
+node_modules/
+.expo/
+.env
