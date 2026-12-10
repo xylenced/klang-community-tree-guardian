@@ -1,0 +1,14 @@
+import React,{useEffect,useState} from 'react';
+import {ActivityIndicator,Pressable,Text,View,StyleSheet} from 'react-native';
+import {readActivity, recentTrees} from './adminActivity';
+import type {Tree} from './api';
+import ScanCard from './ScanCard';
+type Activity={tree_id:number;last_activity_at:string|null};
+export default function AdminRecent({trees,userId,onScan,onAdd,onOpen,onEdit,onRefresh}:{trees:Tree[];userId:string;onScan:()=>void;onAdd:()=>void;onOpen:(t:Tree)=>void;onEdit:(t:Tree)=>void;onRefresh:()=>void}){
+ const [rows,setRows]=useState<Activity[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(true),[all,setAll]=useState(false),[refresh,setRefresh]=useState(0);
+ useEffect(()=>{let active=true;setBusy(true);setError('');readActivity(userId).then(data=>{if(active)setRows(data)}).catch(e=>{if(active){setRows([]);setError(String(e))}}).finally(()=>{if(active)setBusy(false)});return()=>{active=false};},[userId,refresh]);
+ const recent=recentTrees(trees,userId,rows);
+ const display=all?trees.map(tree=>({tree,date:null})):recent;
+ return <View style={s.wrap}><ScanCard onScan={onScan}/><Text style={s.heading}>{all?'All registered trees':'Tree register'}</Text><Text style={s.note}>{all?'Manage all registered trees.':'Your 3 most recent trees · edits recorded on this device.'}</Text><Pressable style={s.button} onPress={onAdd}><Text style={s.white}>Add tree</Text></Pressable>{busy&&!all&&<ActivityIndicator color="#22583F"/>}{error&&!all&&<Text style={{color:'#B42318'}}>Unable to load recent activity: {error}</Text>}{!busy&&!error&&!all&&!recent.length&&<Text style={s.note}>No recorded tree activity yet on this device.</Text>}{display.map(({tree,date})=><View key={tree.tree_id} style={s.card}><Pressable onPress={()=>onOpen(tree)}><Text style={s.heading}>{tree.species||'Tree species unspecified'}</Text><Text style={s.note}>KCTG-{String(tree.tree_id).padStart(3,'0')} · {tree.location_description}</Text>{date&&<Text style={s.note}>Last activity: {new Date(date).toLocaleString()}</Text>}<Text style={s.action}>View tree</Text></Pressable><Pressable onPress={()=>onEdit(tree)}><Text style={s.action}>Edit tree</Text></Pressable></View>)}<Pressable onPress={()=>setAll(v=>!v)}><Text style={s.action}>{all?'Back to my recent trees':'Manage all trees'}</Text></Pressable><Pressable onPress={()=>{onRefresh();setRefresh(v=>v+1)}}><Text style={s.action}>Refresh</Text></Pressable></View>;
+}
+const s=StyleSheet.create({wrap:{gap:14},heading:{color:'#17392E',fontSize:18,fontWeight:'600'},note:{color:'#617568',fontSize:12,lineHeight:18},card:{backgroundColor:'white',borderRadius:16,padding:16,gap:12},action:{color:'#22583F',fontWeight:'600',fontSize:14},button:{backgroundColor:'#22583F',padding:15,borderRadius:15},white:{color:'white',fontWeight:'600',textAlign:'center'}});
