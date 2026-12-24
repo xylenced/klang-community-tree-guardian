@@ -22,7 +22,7 @@ export const api={
  profile:async()=>unwrap(await s.from('users').select('user_id,full_name,email,role,loyalty_points').eq('user_id',await uid()).single()) as Profile,
  trees:async()=>unwrap(await s.from('trees').select('*').order('tree_id')) as Tree[],
  tree:async(id:number)=>unwrap(await s.from('trees').select('*').eq('tree_id',id).single()) as Tree,
- observations:async(id?:number)=>{let q=s.from('observations').select('*').order('observation_date',{ascending:false});if(id!==undefined)q=q.eq('tree_id',id);return unwrap(await q) as Observation[];},
+ observations:async(id?:number)=>{let q=s.from('observations').select('*').order('observation_date',{ascending:false}).order('observation_id',{ascending:false});if(id!==undefined)q=q.eq('tree_id',id);return unwrap(await q) as Observation[];},
  photos:async(id:number)=>unwrap(await s.from('photographs').select('photo_id,image_reference,uploaded_at,observation_id,uploaded_by').eq('tree_id',id)) as Photo[],
  observe:async(id:number,type:string,notes:string,date:string)=>unwrap(await s.from('observations').insert({tree_id:id,contributor_id:await uid(),observation_type:type,notes,observation_date:date}).select().single()) as Observation,
  saveTree:async(fields:Partial<Tree>,id?:number)=>{const q=id===undefined?s.from('trees').insert({...fields,created_by:await uid()}):s.from('trees').update(fields).eq('tree_id',id);return unwrap(await q.select().single()) as Tree;},

@@ -23,6 +23,12 @@
     },
     "ios": {
       "bundleIdentifier": "com.klang.treeguardian"
+    },
+    "web": {
+      "output": "single"
+    },
+    "experiments": {
+      "baseUrl": "/klang-community-tree-guardian"
     }
   }
 }
