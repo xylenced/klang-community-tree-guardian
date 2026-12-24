@@ -1,15 +1,62 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { Tree } from './api';
 import ScanCard from './ScanCard';
-import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Pressable,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
-import * as Location from 'expo-location';
-import Svg,{Rect,Path} from 'react-native-svg';
-import type {Tree} from './api';
-import {nearbyTrees,distanceLabel,Point} from './nearby';
-export default function CommunityNearby({trees,onOpen,onScan,onRefresh,onViewAll}:{trees:Tree[];onOpen:(t:Tree)=>void;onScan:()=>void;onRefresh:()=>void;onViewAll:()=>void}){
- const {height}=useWindowDimensions();const [origin,setOrigin]=useState<Point|null>(null),[message,setMessage]=useState('Finding your location…'),[busy,setBusy]=useState(false);const alive=useRef(false),request=useRef(0);
- const locate=async()=>{const token=++request.current;const active=()=>alive.current&&token===request.current;setBusy(true);setOrigin(null);setMessage('Finding your location…');let timer:ReturnType<typeof setTimeout>|undefined;try{const p=await Location.requestForegroundPermissionsAsync();if(!p.granted)throw Error('Location permission denied. Enable location in your phone settings.');if(!(await Location.hasServicesEnabledAsync()))throw Error('Location services are turned off.');const pos=await Promise.race([Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High}),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('Location request timed out. Try again.')),15000)})]);if(active()){setOrigin({latitude:pos.coords.latitude,longitude:pos.coords.longitude});setMessage('Trees within 1 km of your location.');}}catch(e){if(active())setMessage(e instanceof Error?e.message:'Unable to get location.');}finally{if(timer)clearTimeout(timer);if(active())setBusy(false);}};
- useEffect(()=>{alive.current=true;void locate();return()=>{alive.current=false;request.current++;};},[]);
- const nearby=nearbyTrees(trees,origin).slice(0,3);
- return <View style={s.wrap}><ScanCard onScan={onScan}/><View style={s.headRow}><Text style={s.heading}>Nearby trees · within 1 km</Text><Pressable accessibilityRole="button" onPress={onViewAll}><Text style={s.action}>View tree list ›</Text></Pressable></View><Text style={s.note}>{message}</Text>{busy&&<ActivityIndicator color="#22583F"/>}{nearby.map(({tree,distance})=><Pressable key={tree.tree_id} style={s.card} onPress={()=>onOpen(tree)}><Text style={s.note}>{tree.survey_zone} · {distanceLabel(distance)}</Text><Text style={s.heading}>{tree.species||'Tree species unspecified'}</Text><Text style={s.note}>KCTG-{String(tree.tree_id).padStart(3,'0')} · {tree.location_description}</Text><Text style={s.action}>View tree</Text></Pressable>)}{origin&&nearby.length===0&&<View style={s.card}><Text style={s.heading}>No nearby trees found</Text><Text style={s.note}>No registered trees within 1 km. All registered trees remain visible on the Map tab.</Text></View>}<Pressable onPress={()=>{onRefresh();void locate();}} disabled={busy}><Text style={s.action}>Refresh nearby trees</Text></Pressable></View>;
+
+const area = (t: Tree) => (t.survey_zone === 'Public Park' ? 'Park / playing field' : 'Permitted wooded area');
+
+export default function CommunityNearby({
+  trees,
+  onOpen,
+  onScan,
+  onRefresh,
+  onViewAll,
+}: {
+  trees: Tree[];
+  onOpen: (t: Tree) => void;
+  onScan: () => void;
+  onRefresh: () => void;
+  onViewAll: () => void;
+}) {
+  return (
+    <View style={s.wrap}>
+      <ScanCard onScan={onScan} />
+      <View style={s.headRow}>
+        <Text style={s.heading}>Registered trees</Text>
+        <Pressable accessibilityRole="button" onPress={onViewAll}>
+          <Text style={s.action}>View tree list ›</Text>
+        </Pressable>
+      </View>
+      <Text style={s.note}>{trees.length} registered trees across survey areas.</Text>
+      {trees.length === 0 ? (
+        <View style={s.card}>
+          <Text style={s.heading}>No trees yet</Text>
+          <Text style={s.note}>Registered community trees will appear here.</Text>
+        </View>
+      ) : (
+        trees.slice(0, 5).map(tree => (
+          <Pressable key={tree.tree_id} style={s.card} onPress={() => onOpen(tree)}>
+            <Text style={s.note}>{area(tree).toUpperCase()}</Text>
+            <Text style={s.heading}>{tree.species || 'Tree species unspecified'}</Text>
+            <Text style={s.note}>
+              KCTG-{String(tree.tree_id).padStart(3, '0')} · {tree.location_description}
+            </Text>
+            <Text style={s.action}>View tree</Text>
+          </Pressable>
+        ))
+      )}
+      <Pressable onPress={onRefresh}>
+        <Text style={s.action}>Refresh trees</Text>
+      </Pressable>
+    </View>
+  );
 }
-const s=StyleSheet.create({wrap:{gap:14},headRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},scan:{backgroundColor:'white',borderRadius:16,alignItems:'center',justifyContent:'center',padding:16,gap:12},icon:{flex:1,width:'100%',maxWidth:180},scanLabel:{backgroundColor:'#22583F',paddingVertical:12,paddingHorizontal:20,borderRadius:12},scanText:{color:'white',fontWeight:'700',fontSize:16},heading:{color:'#17392E',fontSize:18,fontWeight:'600'},note:{color:'#617568',fontSize:12,lineHeight:18},card:{backgroundColor:'white',borderRadius:16,padding:16,gap:7},action:{color:'#22583F',fontWeight:'600',fontSize:14}});
+
+const s = StyleSheet.create({
+  wrap: { gap: 14 },
+  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  heading: { color: '#17392E', fontSize: 18, fontWeight: '600' },
+  note: { color: '#617568', fontSize: 12, lineHeight: 18 },
+  card: { backgroundColor: 'white', borderRadius: 16, padding: 16, gap: 7 },
+  action: { color: '#22583F', fontWeight: '600', fontSize: 14 },
+});

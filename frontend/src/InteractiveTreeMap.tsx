@@ -3,7 +3,6 @@ import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'r
 import MapView, { Marker, Region } from 'react-native-maps';
 import * as Location from 'expo-location';
 import type { Tree } from './api';
-import { nearbyTrees, distanceLabel, Point } from './nearby';
 
 type Candidate = { key: number; scientificName: string; canonicalName?: string; rank?: string; taxonomicStatus?: string };
 type Props = { trees: Tree[]; selected: Tree | null; focusSelected?: boolean; onSelect: (tree: Tree) => void; onOpen: (tree: Tree) => void; onMapTouch: (active: boolean) => void; onScrollToMap?: () => void; onViewAll?: () => void };
@@ -26,7 +25,6 @@ export default function InteractiveTreeMap({trees, selected, focusSelected = fal
   const touchCallback = useRef(onMapTouch);
   touchCallback.current = onMapTouch;
   const [initial, setInitial] = useState<Region | null>(() => (focusSelected && selected && valid(selected) ? regionAt(coordinates(selected), .009) : null));
-  const [origin,setOrigin]=useState<Point|null>(null);
   const [permission, setPermission] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState(() => (focusSelected && selected && valid(selected) ? 'Map centred on selected tree.' : 'Requesting your location…'));
@@ -35,11 +33,10 @@ export default function InteractiveTreeMap({trees, selected, focusSelected = fal
   const [gbifMessage, setGbifMessage] = useState('');
   const mapped = trees.filter(valid);
   const chosen = selected ?? null;
-  const nearby=nearbyTrees(mapped,origin);
   const locate = async (centerMap = true) => {
     const token = ++request.current;
     const active = () => alive.current && token === request.current;
-    setLocating(true); setOrigin(null); if (centerMap) setLocationMessage('Requesting your location…');
+    setLocating(true); if (centerMap) setLocationMessage('Requesting your location…');
     try {
       const p = await Location.requestForegroundPermissionsAsync();
       if (!active()) return;
@@ -49,7 +46,6 @@ export default function InteractiveTreeMap({trees, selected, focusSelected = fal
       const position = await timeout(Location.getCurrentPositionAsync({accuracy: Location.Accuracy.Balanced}), 15000);
       if (!active()) return;
       const r = regionAt({latitude: position.coords.latitude, longitude: position.coords.longitude});
-      setOrigin({latitude:r.latitude,longitude:r.longitude});
       setInitial(old => old ?? r);
       if (centerMap) {
         map.current?.animateToRegion(r, 650);
@@ -99,10 +95,6 @@ export default function InteractiveTreeMap({trees, selected, focusSelected = fal
     <Text style={styles.note}>{locationMessage}</Text>
     <Button title={locating ? 'Finding location…' : 'My location'} disabled={locating} onPress={() => void locate(true)}/>
     {onViewAll && <Button title="View all trees" onPress={onViewAll}/>}
-    <Text style={styles.heading}>Nearby trees · within 1 km</Text>
-    <Text style={styles.note}>{origin ? `${nearby.length} nearby trees · ${mapped.length} registered trees on map` : 'Enable location to find nearby trees. All registered markers remain visible.'}</Text>
-    {origin && nearby.length===0 && <Text style={styles.note}>No nearby trees found within 1 km.</Text>}
-    {nearby.map(({tree,distance})=><Pressable key={tree.tree_id} style={styles.card} onPress={()=>{onSelect(tree);map.current?.animateToRegion(regionAt(coordinates(tree),.009),600);onScrollToMap?.();}}><Text style={styles.heading}>{tree.species || label(tree)}</Text><Text style={styles.note}>{label(tree)} · {distanceLabel(distance)} · {tree.location_description}</Text><View style={styles.row}><Button flex title="Centre on map" disabled={!initial || !valid(tree)} onPress={()=>{onSelect(tree);map.current?.animateToRegion(regionAt(coordinates(tree),.009),600);onScrollToMap?.();}}/><Button flex title="Tree details" onPress={()=>onOpen(tree)}/></View></Pressable>)}
     <Text style={styles.heading}>Selected trees</Text>
     {!chosen ? <Text style={styles.note}>No tree selected. Tap a tree marker on the map to view its details.</Text> : <View style={styles.card}><Text style={styles.heading}>{chosen.species || 'Tree species unspecified'}</Text><Text style={styles.note}>{label(chosen)} · {chosen.location_description}</Text>
       <View style={styles.row}>

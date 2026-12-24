@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Tree } from './api';
-import { nearbyTrees, distanceLabel, Point } from './nearby';
+
+type Point = { latitude: number; longitude: number };
 
 type Candidate = { key: number; scientificName: string; canonicalName?: string; rank?: string; taxonomicStatus?: string };
 type Props = { trees: Tree[]; selected: Tree | null; focusSelected?: boolean; onSelect: (tree: Tree) => void; onOpen: (tree: Tree) => void; onMapTouch: (active: boolean) => void; onScrollToMap?: () => void; onViewAll?: () => void };
@@ -147,7 +148,6 @@ export default function InteractiveTreeMap({ trees, selected, focusSelected = fa
 
   const mapped = trees.filter(valid);
   const chosen = selected ?? null;
-  const nearby = nearbyTrees(mapped, origin);
 
   const mappedRef = useRef(mapped);
   mappedRef.current = mapped;
@@ -366,41 +366,6 @@ export default function InteractiveTreeMap({ trees, selected, focusSelected = fa
       <Text style={styles.note}>{locationMessage}</Text>
       <Button title={locating ? 'Finding location…' : 'My location'} disabled={locating} onPress={() => void locate(true)} />
       {onViewAll && <Button title="View all trees" onPress={onViewAll} />}
-      <Text style={styles.heading}>Nearby trees · within 1 km</Text>
-      <Text style={styles.note}>
-        {origin ? `${nearby.length} nearby trees · ${mapped.length} registered trees on map` : 'Enable location to find nearby trees. All registered markers remain visible.'}
-      </Text>
-      {origin && nearby.length === 0 && <Text style={styles.note}>No nearby trees found within 1 km.</Text>}
-      {nearby.map(({ tree, distance }) => (
-        <Pressable
-          key={tree.tree_id}
-          style={styles.card}
-          onPress={() => {
-            onSelect(tree);
-            const c = coordinates(tree);
-            postToMap({ type: 'flyTo', lat: c.latitude, lng: c.longitude, zoom: 16 });
-            scrollToMap();
-          }}>
-          <Text style={styles.heading}>{tree.species || label(tree)}</Text>
-          <Text style={styles.note}>
-            {label(tree)} · {distanceLabel(distance)} · {tree.location_description}
-          </Text>
-          <View style={styles.row}>
-            <Button
-              flex
-              title="Centre on map"
-              disabled={!initial || !valid(tree)}
-              onPress={() => {
-                onSelect(tree);
-                const c = coordinates(tree);
-                postToMap({ type: 'flyTo', lat: c.latitude, lng: c.longitude, zoom: 16 });
-                scrollToMap();
-              }}
-            />
-            <Button flex title="Tree details" onPress={() => onOpen(tree)} />
-          </View>
-        </Pressable>
-      ))}
       <Text style={styles.heading}>Selected trees</Text>
       {!chosen ? (
         <Text style={styles.note}>No tree selected. Tap a tree marker on the map to view its details.</Text>
