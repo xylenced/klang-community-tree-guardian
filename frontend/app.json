@@ -2,6 +2,7 @@
   "expo": {
     "name": "Klang Community Tree Guardian",
     "slug": "klang-tree-guardian",
+    "icon": "./assets/icon.png",
     "scheme": [
       "klangtree",
       "treesguardian"
@@ -19,16 +20,33 @@
       ]
     ],
     "android": {
-      "package": "com.klang.treeguardian"
+      "package": "com.klang.treeguardian",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "ios": {
       "bundleIdentifier": "com.klang.treeguardian"
     },
     "web": {
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/favicon.png"
     },
     "experiments": {
       "baseUrl": "/klang-community-tree-guardian"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "442d3810-c850-47d0-b6d4-d50c7e7838ea"
+      }
+    },
+    "owner": "pc-lhc-uogcs-c10"
   }
 }

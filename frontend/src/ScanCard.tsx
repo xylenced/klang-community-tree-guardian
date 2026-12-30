@@ -1,5 +1,68 @@
-import React from 'react';
-import {Pressable,View,Text,StyleSheet,useWindowDimensions} from 'react-native';
-import Svg,{Rect,Path} from 'react-native-svg';
-export default function ScanCard({onScan}:{onScan:()=>void}){const {height}=useWindowDimensions();return <Pressable accessibilityRole="button" accessibilityLabel="Scan tree QR code to view tree details" onPress={onScan} style={[s.scan,{height:height/3}]}><Text style={s.instruction}>Scan tree QR code to view tree details</Text><View style={s.icon}><Svg width="100%" height="100%" viewBox="0 0 100 100"><Path d="M5 29 V15 Q5 5 15 5 H29 M71 5 H85 Q95 5 95 15 V29 M95 71 V85 Q95 95 85 95 H71 M29 95 H15 Q5 95 5 85 V71" fill="none" stroke="#22583F" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>{[[16,16],[64,16],[16,64]].map(([x,y],i)=><React.Fragment key={i}><Rect x={x} y={y} width="20" height="20" fill="#22583F"/><Rect x={x+4} y={y+4} width="12" height="12" fill="white"/><Rect x={x+7} y={y+7} width="6" height="6" fill="#22583F"/></React.Fragment>)}<Path d="M43 16h7v14h-7z M52 35h7v7h-7z M43 43h14v7H43z M16 44h20v7H16z M64 43h7v14h-7z M78 43h7v7h-7z M44 57h7v27h-7z M57 64h14v7H57z M78 57h7v20h-7z M57 78h14v7H57z" fill="#22583F"/></Svg></View></Pressable>;}
-const s=StyleSheet.create({scan:{backgroundColor:'white',borderRadius:16,alignItems:'center',justifyContent:'center',padding:16},instruction:{color:'#22583F',fontSize:15,fontWeight:'600',textAlign:'center',marginBottom:12},icon:{flex:1,width:'100%',maxWidth:220}});
+import React, { useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GradientBox, Icon, T, USE_NATIVE, cardShadow } from './theme';
+
+export default function ScanCard({ onScan, subtitle = 'Open any tree record instantly' }: { onScan: () => void; subtitle?: string }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const pressIn = () => Animated.spring(scale, { toValue: 0.97, tension: 180, friction: 12, useNativeDriver: USE_NATIVE }).start();
+  const pressOut = () => Animated.spring(scale, { toValue: 1, tension: 140, friction: 10, useNativeDriver: USE_NATIVE }).start();
+
+  return (
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Scan tree QR code to view tree details"
+        onPress={onScan}
+        onPressIn={pressIn}
+        onPressOut={pressOut}
+        style={[s.wrap, cardShadow]}>
+        <GradientBox variant="cta" style={s.card}>
+          <View style={s.iconWrap}>
+            <Icon name="qr" size={24} color={T.white} />
+          </View>
+          <View style={s.textWrap}>
+            <Text style={s.title}>Scan Tree QR Code</Text>
+            <Text style={s.sub}>{subtitle}</Text>
+          </View>
+          <Icon name="chevronRight" size={20} color={T.white} />
+        </GradientBox>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+const s = StyleSheet.create({
+  wrap: {
+    borderRadius: 22,
+    backgroundColor: T.ctaEnd,
+  },
+  card: {
+    borderRadius: 22,
+    padding: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  iconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textWrap: {
+    flex: 1,
+    gap: 3,
+  },
+  title: {
+    color: T.white,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  sub: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 12,
+    lineHeight: 17,
+  },
+});

@@ -243,6 +243,12 @@ CREATE POLICY "Administrators can update trees"
     USING (public.is_admin())
     WITH CHECK (public.is_admin());
 
+CREATE POLICY "Administrators can delete trees"
+    ON public.trees FOR DELETE
+    USING (public.is_admin());
+
+GRANT DELETE ON public.trees TO authenticated;
+
 -- OBSERVATIONS Policies (Public read; authenticated insert as self)
 CREATE POLICY "Anyone can view observations"
     ON public.observations FOR SELECT

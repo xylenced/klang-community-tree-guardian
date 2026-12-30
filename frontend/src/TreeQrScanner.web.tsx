@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { GButton, GradientBox, Icon, T, USE_NATIVE, dockShadow } from './theme';
 
 type Props = {
   busy: boolean;
   onScanned: (data: string) => void;
+  onBack?: () => void;
+  bottomInset?: number;
 };
 
 declare global {
@@ -34,7 +37,7 @@ function loadJsQr(): Promise<void> {
   });
 }
 
-export default function TreeQrScanner({ busy, onScanned }: Props) {
+export default function TreeQrScanner({ busy, onScanned, onBack, bottomInset = 0 }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scannedRef = useRef(false);
@@ -42,10 +45,22 @@ export default function TreeQrScanner({ busy, onScanned }: Props) {
   busyRef.current = busy;
   const onScannedRef = useRef(onScanned);
   onScannedRef.current = onScanned;
+  const scanY = useRef(new Animated.Value(0)).current;
 
   const [status, setStatus] = useState<'starting' | 'active' | 'error'>('starting');
   const [errorMsg, setErrorMsg] = useState('');
   const [manual, setManual] = useState('');
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scanY, { toValue: 196, duration: 1800, easing: Easing.inOut(Easing.ease), useNativeDriver: USE_NATIVE }),
+        Animated.timing(scanY, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.ease), useNativeDriver: USE_NATIVE }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [scanY]);
 
   const stopCamera = () => {
     if (streamRef.current) {
@@ -159,61 +174,176 @@ export default function TreeQrScanner({ busy, onScanned }: Props) {
   };
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.cameraBox}>
-        {React.createElement('video', {
-          ref: videoRef,
-          muted: true,
-          playsInline: true,
-          autoPlay: true,
-          style: {
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            display: status === 'error' ? 'none' : 'block',
-          },
-        })}
+    <View style={s.root}>
+      {React.createElement('video', {
+        ref: videoRef,
+        muted: true,
+        playsInline: true,
+        autoPlay: true,
+        style: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          display: status === 'error' ? 'none' : 'block',
+        },
+      })}
+
+      <View pointerEvents="none" style={s.dimOverlay} />
+
+      {/* Top Glass Header */}
+      <View style={s.topBar}>
+        {onBack && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={s.backBtn}>
+            <Icon name="back" size={18} color={T.white} />
+          </Pressable>
+        )}
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={s.topTitle}>Scan Tree QR Code</Text>
+          <Text style={s.topSub}>Align QR tag inside the frame</Text>
+        </View>
+      </View>
+
+      {/* Center Reticle / Status */}
+      <View style={s.centerArea} pointerEvents={status === 'error' ? 'auto' : 'none'}>
+        {status === 'active' && (
+          <View style={s.reticle}>
+            <Animated.View style={[s.scanLineWrap, { transform: [{ translateY: scanY }] }]}>
+              <GradientBox variant="cta" style={s.scanLine} />
+            </Animated.View>
+          </View>
+        )}
         {status === 'starting' && (
-          <View style={styles.overlay}>
-            <ActivityIndicator color="#22583F" />
-            <Text style={styles.note}>Starting camera…</Text>
+          <View style={s.statusCard}>
+            <ActivityIndicator color={T.ctaEnd} />
+            <Text style={s.topSub}>Starting camera…</Text>
           </View>
         )}
         {status === 'error' && (
-          <View style={styles.overlay}>
-            <Text style={styles.errorText}>{errorMsg}</Text>
-            <Pressable accessibilityRole="button" style={styles.button} onPress={() => void startCamera()}>
-              <Text style={styles.buttonText}>Retry camera</Text>
-            </Pressable>
+          <View style={s.statusCard}>
+            <Icon name="camera" size={24} color={T.white} />
+            <Text style={s.errText}>{errorMsg}</Text>
+            <GButton label="Retry Camera" onPress={() => void startCamera()} style={{ width: '100%' }} />
           </View>
         )}
       </View>
-      <Text style={styles.note}>Point your camera at a tree QR code, or enter a tree ID below.</Text>
-      <View style={styles.manualRow}>
-        <TextInput
-          style={styles.input}
-          value={manual}
-          onChangeText={setManual}
-          placeholder="e.g. KCTG-004 or QR payload"
-          placeholderTextColor="#718077"
-          autoCapitalize="characters"
-        />
-        <Pressable accessibilityRole="button" disabled={busy || !manual.trim()} style={[styles.button, (busy || !manual.trim()) && { opacity: 0.5 }]} onPress={submitManual}>
-          <Text style={styles.buttonText}>Open</Text>
-        </Pressable>
-      </View>
+
+      {/* Floating Bottom White Sheet (only show scanning state when camera is active) */}
+      {status !== 'starting' && (
+        <View style={[s.sheetOuter, { paddingBottom: Math.max(20, bottomInset + 14) }]}>
+          <View style={[s.sheet, dockShadow]}>
+            {status === 'active' ? (
+              <>
+                <Text style={s.sheetTitle}>{busy ? 'Opening tree record…' : 'Scanning for KCTG tree tags…'}</Text>
+                <Text style={s.sheetSub}>Point camera at a QR tag, or enter a tree code manually below.</Text>
+              </>
+            ) : (
+              <>
+                <Text style={s.sheetTitle}>Enter tree code manually</Text>
+                <Text style={s.sheetSub}>Camera permission is not enabled. Type a tree ID below to open its record.</Text>
+              </>
+            )}
+            <View style={s.manualRow}>
+              <TextInput
+                style={s.input}
+                value={manual}
+                onChangeText={setManual}
+                placeholder="e.g. KCTG-004"
+                placeholderTextColor={T.muted}
+                autoCapitalize="characters"
+              />
+              <GButton label="Open" disabled={busy || !manual.trim()} onPress={submitManual} />
+            </View>
+            {onBack && <GButton label="Back to Trees" variant="sage" onPress={onBack} />}
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { gap: 12 },
-  cameraBox: { height: 320, width: '100%', borderRadius: 16, overflow: 'hidden', backgroundColor: '#17392E', position: 'relative' },
-  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', padding: 16, gap: 12, backgroundColor: '#E2EDDA' },
-  note: { fontSize: 12, lineHeight: 18, color: '#617568' },
-  errorText: { fontSize: 13, lineHeight: 20, color: '#A12D26', textAlign: 'center' },
-  manualRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  input: { flex: 1, borderColor: '#9B9C9A', borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: '#17392E', backgroundColor: 'white', minHeight: 48 },
-  button: { backgroundColor: '#22583F', borderRadius: 12, paddingVertical: 14, paddingHorizontal: 18 },
-  buttonText: { color: 'white', textAlign: 'center', fontSize: 14, fontWeight: '600' },
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: T.ink, position: 'relative' },
+  dimOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(18, 38, 30, 0.32)' },
+  topBar: {
+    position: 'absolute',
+    top: 14,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    zIndex: 10,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topTitle: { color: T.white, fontSize: 18, fontWeight: '700' },
+  topSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
+  centerArea: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 170,
+  },
+  reticle: {
+    width: 248,
+    height: 248,
+    borderRadius: 28,
+    borderWidth: 3,
+    borderColor: T.ctaEnd,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    padding: 22,
+    overflow: 'hidden',
+  },
+  scanLineWrap: { width: '100%', height: 3, borderRadius: 999, overflow: 'hidden' },
+  scanLine: { width: '100%', height: 3, borderRadius: 999 },
+  statusCard: {
+    width: '100%',
+    maxWidth: 310,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 22,
+    padding: 20,
+    alignItems: 'center',
+    gap: 12,
+  },
+  errText: { color: T.white, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  sheetOuter: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    bottom: 0,
+    zIndex: 10,
+  },
+  sheet: {
+    backgroundColor: T.white,
+    borderRadius: 24,
+    padding: 18,
+    gap: 10,
+  },
+  sheetTitle: { color: T.ink, fontSize: 15, fontWeight: '700' },
+  sheetSub: { color: T.muted, fontSize: 12, lineHeight: 17 },
+  manualRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  input: {
+    flex: 1,
+    borderColor: T.border,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    color: T.ink,
+    backgroundColor: T.canvas,
+    minHeight: 46,
+    fontSize: 14,
+  },
 });

@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Tree } from './api';
+import { GButton, Icon, Pill, T, cardShadow } from './theme';
 
 type Point = { latitude: number; longitude: number };
 
 type Candidate = { key: number; scientificName: string; canonicalName?: string; rank?: string; taxonomicStatus?: string };
-type Props = { trees: Tree[]; selected: Tree | null; focusSelected?: boolean; onSelect: (tree: Tree) => void; onOpen: (tree: Tree) => void; onMapTouch: (active: boolean) => void; onScrollToMap?: () => void; onViewAll?: () => void };
+type Props = { trees: Tree[]; selected: Tree | null; photoByTree?: Record<number, string>; focusSelected?: boolean; onSelect: (tree: Tree) => void; onOpen: (tree: Tree) => void; onMapTouch: (active: boolean) => void; onScrollToMap?: () => void; onViewAll?: () => void };
 type Region = { latitude: number; longitude: number; zoom: number };
 
 const fallback: Region = { latitude: 3.0449, longitude: 101.4456, zoom: 13 };
@@ -129,7 +130,7 @@ const MAP_HTML = `<!DOCTYPE html>
 </body>
 </html>`;
 
-export default function InteractiveTreeMap({ trees, selected, focusSelected = false, onSelect, onOpen, onMapTouch, onScrollToMap, onViewAll }: Props) {
+export default function InteractiveTreeMap({ trees, selected, photoByTree = {}, focusSelected = false, onSelect, onOpen, onMapTouch, onScrollToMap, onViewAll }: Props) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const mapReady = useRef(false);
   const alive = useRef(false);
@@ -142,6 +143,7 @@ export default function InteractiveTreeMap({ trees, selected, focusSelected = fa
   const [origin, setOrigin] = useState<Point | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState(() => (focusSelected && selected && valid(selected) ? 'Map centred on selected tree.' : 'Requesting your location…'));
+  const [locationError, setLocationError] = useState(false);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [searching, setSearching] = useState(false);
   const [gbifMessage, setGbifMessage] = useState('');
@@ -220,7 +222,10 @@ export default function InteractiveTreeMap({ trees, selected, focusSelected = fa
     const active = () => alive.current && token === request.current;
     setLocating(true);
     setOrigin(null);
-    if (centerMap) setLocationMessage('Requesting your location…');
+    if (centerMap) {
+      setLocationError(false);
+      setLocationMessage('Requesting your location…');
+    }
     try {
       if (typeof navigator === 'undefined' || !navigator.geolocation) {
         throw new Error('Browser geolocation is unavailable.');
@@ -238,6 +243,7 @@ export default function InteractiveTreeMap({ trees, selected, focusSelected = fa
       setInitial(old => old ?? r);
       if (centerMap) {
         postToMap({ type: 'flyTo', lat: r.latitude, lng: r.longitude, zoom: r.zoom });
+        setLocationError(false);
         setLocationMessage('Map centred on your location.');
       }
     } catch (e) {
@@ -251,6 +257,7 @@ export default function InteractiveTreeMap({ trees, selected, focusSelected = fa
             : e instanceof Error
               ? e.message
               : 'Unable to get location.';
+        setLocationError(true);
         setLocationMessage(msg);
       }
     } finally {
@@ -351,7 +358,7 @@ export default function InteractiveTreeMap({ trees, selected, focusSelected = fa
       {!initial ? (
         <View style={styles.loading}>
           <ActivityIndicator color="#22583F" />
-          <Text style={styles.note}>{locationMessage}</Text>
+          <Text style={[styles.note, locationError && styles.locError]}>{locationMessage}</Text>
         </View>
       ) : (
         <View style={styles.mapWrap}>
@@ -363,43 +370,82 @@ export default function InteractiveTreeMap({ trees, selected, focusSelected = fa
           })}
         </View>
       )}
-      <Text style={styles.note}>{locationMessage}</Text>
-      <Button title={locating ? 'Finding location…' : 'My location'} disabled={locating} onPress={() => void locate(true)} />
-      {onViewAll && <Button title="View all trees" onPress={onViewAll} />}
-      <Text style={styles.heading}>Selected trees</Text>
+      <Text style={[styles.note, locationError && styles.locError]}>{locationMessage}</Text>
+      <View style={styles.row}>
+        <GButton label={locating ? 'Finding…' : 'My location'} icon="locate" variant="outline" disabled={locating} onPress={() => void locate(true)} style={{ flex: 1 }} />
+        {onViewAll && <GButton label="View all trees" icon="list" variant="primary" onPress={onViewAll} style={{ flex: 1 }} />}
+      </View>
+      <Text style={styles.sectionCap}>SELECTED TREE</Text>
       {!chosen ? (
-        <Text style={styles.note}>No tree selected. Tap a tree marker on the map to view its details.</Text>
-      ) : (
-        <View style={styles.card}>
-          <Text style={styles.heading}>{chosen.species || 'Tree species unspecified'}</Text>
-          <Text style={styles.note}>
-            {label(chosen)} · {chosen.location_description}
-          </Text>
-          <View style={styles.row}>
-            <Button
-              flex
-              title="Centre on map"
-              disabled={!initial || !valid(chosen)}
-              onPress={() => {
-                const c = coordinates(chosen);
-                postToMap({ type: 'flyTo', lat: c.latitude, lng: c.longitude, zoom: 16 });
-                scrollToMap();
-              }}
-            />
-            <Button flex title="Tree details" onPress={() => onOpen(chosen)} />
-          </View>
-          <Text style={styles.heading}>GBIF species distribution</Text>
-          {searching && <ActivityIndicator color="#22583F" />}
-          {candidates.map(c => (
-            <Pressable key={c.key} style={styles.candidate} onPress={() => openTaxon(c)}>
-              <Text style={styles.heading}>{c.canonicalName ?? c.scientificName}</Text>
-              <Text style={styles.note}>
-                {c.scientificName} · {c.taxonomicStatus ?? 'Check taxonomy'}
-              </Text>
-            </Pressable>
-          ))}
-          {!!gbifMessage && <Text style={styles.note}>{gbifMessage}</Text>}
+        <View style={[styles.card, cardShadow]}>
+          <Text style={styles.note}>No tree selected. Tap a tree marker on the map to view its details.</Text>
         </View>
+      ) : (
+        <>
+          <View style={[styles.card, cardShadow]}>
+            <View style={styles.selTop}>
+              {photoByTree[chosen.tree_id] ? (
+                <Image source={{ uri: photoByTree[chosen.tree_id] }} style={styles.thumb} resizeMode="cover" />
+              ) : (
+                <View style={styles.thumbPlaceholder}>
+                  <Icon name="tree" size={24} color={T.emeraldMid} />
+                </View>
+              )}
+              <View style={{ flex: 1, gap: 4 }}>
+                <Pill label={chosen.survey_zone === 'Public Park' ? 'PUBLIC PARK' : 'WOODED AREA'} tone={chosen.survey_zone === 'Public Park' ? 'sage' : 'amber'} />
+                <Text style={styles.heading} numberOfLines={1}>
+                  {chosen.species || 'Tree species unspecified'}
+                </Text>
+                <Text style={styles.note} numberOfLines={1}>
+                  {label(chosen)} · {chosen.location_description}
+                </Text>
+                {valid(chosen) && (
+                  <Text style={styles.coordText}>
+                    {Number(chosen.latitude).toFixed(4)}° N, {Number(chosen.longitude).toFixed(4)}° E
+                  </Text>
+                )}
+              </View>
+            </View>
+            <View style={styles.row}>
+              <GButton
+                label="Centre on map"
+                variant="sage"
+                disabled={!initial || !valid(chosen)}
+                onPress={() => {
+                  const c = coordinates(chosen);
+                  postToMap({ type: 'flyTo', lat: c.latitude, lng: c.longitude, zoom: 16 });
+                  scrollToMap();
+                }}
+                style={{ flex: 1 }}
+              />
+              <GButton label="Tree details" variant="primary" onPress={() => onOpen(chosen)} style={{ flex: 1 }} />
+            </View>
+          </View>
+
+          <View style={[styles.card, cardShadow]}>
+            <View style={styles.gbifHead}>
+              <View style={styles.gbifIcon}>
+                <Icon name="globe" size={18} color={T.emeraldDark} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.gbifTitle}>GBIF Species Distribution</Text>
+                <Text style={styles.note}>{gbifMessage || 'Published global biodiversity records'}</Text>
+              </View>
+            </View>
+            {searching && <ActivityIndicator color={T.emeraldMid} />}
+            {candidates.map(c => (
+              <Pressable key={c.key} style={styles.candidate} onPress={() => openTaxon(c)}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.candTitle}>{c.canonicalName ?? c.scientificName}</Text>
+                  <Text style={styles.note}>
+                    {c.scientificName} · {c.taxonomicStatus ?? 'Check taxonomy'}
+                  </Text>
+                </View>
+                <Icon name="external" size={16} color={T.emeraldMid} />
+              </Pressable>
+            ))}
+          </View>
+        </>
       )}
     </View>
   );
@@ -407,14 +453,24 @@ export default function InteractiveTreeMap({ trees, selected, focusSelected = fa
 
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
-  mapWrap: { height: 360, borderRadius: 16, overflow: 'hidden', backgroundColor: '#E2EDDA' },
-  loading: { height: 240, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#E2EDDA', borderRadius: 16, padding: 16 },
-  note: { fontSize: 12, lineHeight: 18, color: '#617568' },
-  heading: { fontSize: 16, fontWeight: '600', color: '#17392E' },
-  card: { backgroundColor: 'white', borderRadius: 16, padding: 16, gap: 12 },
+  mapWrap: { height: 340, borderRadius: 24, overflow: 'hidden', backgroundColor: T.sage, borderWidth: 1, borderColor: T.border, ...cardShadow },
+  loading: { height: 240, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: T.sage, borderRadius: 24, padding: 16 },
+  sectionCap: { fontSize: 11, fontWeight: '700', color: T.muted, letterSpacing: 1.1, marginTop: 4 },
+  note: { fontSize: 12, lineHeight: 17, color: T.muted },
+  locError: { color: T.redFg, fontWeight: '600' },
+  coordText: { fontSize: 11, color: T.muted },
+  heading: { fontSize: 16, fontWeight: '700', color: T.ink },
+  card: { backgroundColor: T.white, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: T.border, gap: 12 },
+  selTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  thumb: { width: 58, height: 58, borderRadius: 14, backgroundColor: T.sage },
+  thumbPlaceholder: { width: 58, height: 58, borderRadius: 14, backgroundColor: T.sage, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: 10 },
-  button: { backgroundColor: '#22583F', padding: 13, borderRadius: 12 },
+  gbifHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  gbifIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: T.sage, alignItems: 'center', justifyContent: 'center' },
+  gbifTitle: { fontSize: 14, fontWeight: '700', color: T.ink },
+  candTitle: { fontSize: 13, fontWeight: '600', color: T.ink },
+  button: { backgroundColor: T.emeraldMid, padding: 13, borderRadius: 14 },
   flexButton: { flex: 1 },
-  buttonText: { color: 'white', fontWeight: '600', textAlign: 'center' },
-  candidate: { borderWidth: 1, borderColor: '#D4DDD2', borderRadius: 10, padding: 12, gap: 4 },
+  buttonText: { color: T.white, fontWeight: '600', textAlign: 'center' },
+  candidate: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: T.border, backgroundColor: T.canvas, borderRadius: 14, padding: 12 },
 });

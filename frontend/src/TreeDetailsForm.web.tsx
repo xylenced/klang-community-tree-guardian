@@ -7,7 +7,8 @@ type LatLng = { latitude: number; longitude: number };
 type Fields = Record<string, string>;
 type Props = { initial: Fields; editing?: number; onSaved: (tree: Tree) => Promise<void>; onCancel: () => void; scrollTo: (y: number) => void };
 
-const green = '#22583F', red = '#B42318';
+import { GButton, T, cardShadow } from './theme';
+const green = T.emeraldMid, red = T.redFg;
 const required = ['survey_zone', 'location_description', 'location'];
 const order = ['species', 'probable_age', 'survey_zone', 'location_description', 'location', 'size', 'planting_date', 'planted_by', 'adoption_status', 'adopted_by', 'notes'];
 
@@ -36,11 +37,7 @@ function validate(f: Fields) {
 }
 
 function Button({ label, onPress, disabled = false, secondary = false }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[s.button, secondary && s.secondary, disabled && { opacity: 0.5 }]}>
-      <Text style={[s.btnText, secondary && { color: green }]}>{label}</Text>
-    </Pressable>
-  );
+  return <GButton label={label} onPress={onPress} disabled={disabled} variant={secondary ? 'sage' : 'primary'} />;
 }
 
 const PICKER_HTML = `<!DOCTYPE html>
@@ -107,6 +104,7 @@ export default function TreeDetailsForm({ initial, editing, onSaved, onCancel, s
   const [picker, setPicker] = useState(false);
   const [pin, setPin] = useState<LatLng | null>(null);
   const [saved, setSaved] = useState<Tree | null>(null);
+  const [showOptional, setShowOptional] = useState(() => editing !== undefined);
 
   const inputs = useRef<Record<string, TextInput | null>>({});
   const positions = useRef<Record<string, number>>({});
@@ -242,6 +240,9 @@ export default function TreeDetailsForm({ initial, editing, onSaved, onCancel, s
     const e = validate(f);
     const first = order.find(k => e[k]);
     if (first && !saved) {
+      if (['probable_age', 'size', 'planting_date', 'planted_by', 'adoption_status', 'adopted_by', 'notes'].includes(first)) {
+        setShowOptional(true);
+      }
       requestAnimationFrame(() => {
         scrollTo(Math.max(0, rootY.current + (positions.current[first] ?? 0) - 20));
         inputs.current[first]?.focus();
@@ -290,11 +291,9 @@ export default function TreeDetailsForm({ initial, editing, onSaved, onCancel, s
 
   return (
     <View onLayout={e => { rootY.current = e.nativeEvent.layout.y; }} style={s.root}>
-      <Text style={s.heading}>Tree identification</Text>
+      <Text style={s.heading}>Essential tree details</Text>
       <Text style={s.body}>Tree ID · {editing ? `KCTG-${String(editing).padStart(3, '0')}` : 'Assigned when saved'}</Text>
       {field('species', 'Type / species')}
-      {field('probable_age', 'Probable age (years)')}
-      <Text style={s.heading}>Location</Text>
       {options('survey_zone', 'Survey area', [['Public Park', 'Park / playing field'], ['Wooded Area', 'Permitted wooded area']])}
       {field('location_description', 'Location description', 'Enter location')}
       <View onLayout={layout('location')} style={s.field}>
@@ -316,16 +315,31 @@ export default function TreeDetailsForm({ initial, editing, onSaved, onCancel, s
         </View>
         {err('location')}
       </View>
-      <Text style={s.heading}>Tree information</Text>
-      {field('size', 'Size')}
-      <View onLayout={layout('planting_date')}>
-        <CalendarField value={f.planting_date ?? ''} onChange={v => set('planting_date', v)} disabled={busy || !!saved} error={errors.planting_date} />
-      </View>
-      {field('planted_by', 'Planted by')}
-      {options('adoption_status', 'Adoption status', [['Available', 'Not adopted'], ['Adopted', 'Adopted']])}
-      {f.adoption_status === 'Adopted' && field('adopted_by', 'Adopted by')}
-      {field('notes', 'Text notes', 'Add notes (optional)')}
-      <Text style={s.body}>Unknown details may remain unspecified.</Text>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setShowOptional(v => !v)}
+        style={s.optToggle}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={s.optTitle}>Optional details</Text>
+          <Text style={s.optSub}>Age, size, planting date, adoption & notes</Text>
+        </View>
+        <Text style={s.optChevron}>{showOptional ? 'Hide ▲' : 'Add ▼'}</Text>
+      </Pressable>
+
+      {showOptional && (
+        <View style={{ gap: 14 }}>
+          {field('probable_age', 'Probable age (years)')}
+          {field('size', 'Size')}
+          <View onLayout={layout('planting_date')}>
+            <CalendarField value={f.planting_date ?? ''} onChange={v => set('planting_date', v)} disabled={busy || !!saved} error={errors.planting_date} />
+          </View>
+          {field('planted_by', 'Planted by')}
+          {options('adoption_status', 'Adoption status', [['Available', 'Not adopted'], ['Adopted', 'Adopted']])}
+          {f.adoption_status === 'Adopted' && field('adopted_by', 'Adopted by')}
+          {field('notes', 'Text notes', 'Add notes (optional)')}
+        </View>
+      )}
       {saveError ? <Text style={s.error}>{saveError}</Text> : null}
       {busy && <ActivityIndicator color={green} />}
       <Button label={saved ? 'Retry opening saved tree' : editing ? 'Save changes' : 'Save tree'} disabled={busy || locating} onPress={() => void submit()} />
@@ -365,19 +379,34 @@ export default function TreeDetailsForm({ initial, editing, onSaved, onCancel, s
 }
 
 const s = StyleSheet.create({
-  root: { gap: 14 },
-  heading: { fontSize: 18, fontWeight: '600', color: '#17392E' },
-  body: { fontSize: 14, color: '#17392E' },
-  field: { gap: 5 },
-  label: { fontSize: 12, color: '#617568' },
-  input: { borderWidth: 1, borderColor: '#9B9C9A', borderRadius: 4, padding: 12, minHeight: 48, color: '#17392E' },
-  invalid: { borderColor: red, borderWidth: 2 },
+  root: { gap: 14, backgroundColor: T.white, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: T.border, ...cardShadow },
+  heading: { fontSize: 16, fontWeight: '700', color: T.ink, marginTop: 4 },
+  body: { fontSize: 13, color: T.ink },
+  field: { gap: 6 },
+  label: { fontSize: 12, fontWeight: '600', color: T.ink },
+  input: { borderWidth: 1, borderColor: T.border, borderRadius: 14, backgroundColor: T.canvas, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48, color: T.ink, fontSize: 14 },
+  invalid: { borderColor: red, borderWidth: 1.5 },
   error: { color: red, fontSize: 12 },
-  options: { gap: 8, borderWidth: 1, borderColor: 'transparent', borderRadius: 12 },
-  option: { padding: 14, borderWidth: 1, borderColor: '#D4DDD2', borderRadius: 12, backgroundColor: 'white' },
-  chosen: { backgroundColor: '#E2EDDA', borderColor: green },
-  button: { padding: 15, backgroundColor: green, borderRadius: 15 },
-  secondary: { backgroundColor: '#E2EDDA' },
+  options: { gap: 8, borderWidth: 1, borderColor: 'transparent', borderRadius: 14 },
+  option: { padding: 13, borderWidth: 1, borderColor: T.border, borderRadius: 14, backgroundColor: T.canvas },
+  chosen: { backgroundColor: T.sage, borderColor: T.ctaEnd, borderWidth: 1.5 },
+  button: { padding: 14, backgroundColor: green, borderRadius: 14 },
+  secondary: { backgroundColor: T.sage },
   btnText: { color: 'white', fontWeight: '600', textAlign: 'center' },
-  modal: { flex: 1, padding: 20, paddingTop: 50, gap: 12, backgroundColor: '#F2F5EE' },
+  modal: { flex: 1, padding: 20, paddingTop: 50, gap: 12, backgroundColor: T.canvas },
+  optToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: T.sage,
+    borderWidth: 1,
+    borderColor: T.sageBorder,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  optTitle: { fontSize: 13, fontWeight: '700', color: T.emeraldDark },
+  optSub: { fontSize: 11, color: T.muted },
+  optChevron: { fontSize: 12, fontWeight: '700', color: T.emeraldDark },
 });
