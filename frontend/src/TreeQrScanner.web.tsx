@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GButton, GradientBox, Icon, T, USE_NATIVE, dockShadow } from './theme';
 
 type Props = {
@@ -49,7 +49,6 @@ export default function TreeQrScanner({ busy, onScanned, onBack, bottomInset = 0
 
   const [status, setStatus] = useState<'starting' | 'active' | 'error'>('starting');
   const [errorMsg, setErrorMsg] = useState('');
-  const [manual, setManual] = useState('');
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -77,7 +76,7 @@ export default function TreeQrScanner({ busy, onScanned, onBack, bottomInset = 0
 
     try {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error('Camera is not supported in this browser. Use manual entry below.');
+        throw new Error('Camera is not supported in this browser.');
       }
 
       let stream: MediaStream;
@@ -107,7 +106,7 @@ export default function TreeQrScanner({ busy, onScanned, onBack, bottomInset = 0
       setErrorMsg(
         e instanceof Error
           ? e.message
-          : 'Unable to access camera. Allow camera permission in your browser or enter the tree code below.'
+          : 'Unable to access camera. Allow camera permission in your browser to scan QR codes.'
       );
     }
   };
@@ -162,17 +161,6 @@ export default function TreeQrScanner({ busy, onScanned, onBack, bottomInset = 0
     return () => cancelAnimationFrame(rafId);
   }, [status]);
 
-  const submitManual = () => {
-    const raw = manual.trim();
-    if (!raw) return;
-    const normalized = /^\d+$/.test(raw)
-      ? `klangtree://tree/${raw}`
-      : /^KCTG-\d+$/i.test(raw)
-        ? `treesguardian://trees/${raw.toUpperCase()}`
-        : raw;
-    onScanned(normalized);
-  };
-
   return (
     <View style={s.root}>
       {React.createElement('video', {
@@ -226,36 +214,19 @@ export default function TreeQrScanner({ busy, onScanned, onBack, bottomInset = 0
             <Icon name="camera" size={24} color={T.white} />
             <Text style={s.errText}>{errorMsg}</Text>
             <GButton label="Retry Camera" onPress={() => void startCamera()} style={{ width: '100%' }} />
+            {onBack && <GButton label="Back to Trees" variant="sage" onPress={onBack} style={{ width: '100%' }} />}
           </View>
         )}
       </View>
 
-      {/* Floating Bottom White Sheet (only show scanning state when camera is active) */}
-      {status !== 'starting' && (
+      {/* Floating Bottom White Sheet (only shown once camera is active) */}
+      {status === 'active' && (
         <View style={[s.sheetOuter, { paddingBottom: Math.max(20, bottomInset + 14) }]}>
           <View style={[s.sheet, dockShadow]}>
-            {status === 'active' ? (
-              <>
-                <Text style={s.sheetTitle}>{busy ? 'Opening tree record…' : 'Scanning for KCTG tree tags…'}</Text>
-                <Text style={s.sheetSub}>Point camera at a QR tag, or enter a tree code manually below.</Text>
-              </>
-            ) : (
-              <>
-                <Text style={s.sheetTitle}>Enter tree code manually</Text>
-                <Text style={s.sheetSub}>Camera permission is not enabled. Type a tree ID below to open its record.</Text>
-              </>
-            )}
-            <View style={s.manualRow}>
-              <TextInput
-                style={s.input}
-                value={manual}
-                onChangeText={setManual}
-                placeholder="e.g. KCTG-004"
-                placeholderTextColor={T.muted}
-                autoCapitalize="characters"
-              />
-              <GButton label="Open" disabled={busy || !manual.trim()} onPress={submitManual} />
-            </View>
+            <Text style={s.sheetTitle}>{busy ? 'Opening tree record…' : 'Scanning for KCTG tree tags…'}</Text>
+            <Text style={s.sheetSub}>
+              Once detected, the tree’s full record, map pin and observations will open automatically.
+            </Text>
             {onBack && <GButton label="Back to Trees" variant="sage" onPress={onBack} />}
           </View>
         </View>
@@ -333,17 +304,4 @@ const s = StyleSheet.create({
   },
   sheetTitle: { color: T.ink, fontSize: 15, fontWeight: '700' },
   sheetSub: { color: T.muted, fontSize: 12, lineHeight: 17 },
-  manualRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  input: {
-    flex: 1,
-    borderColor: T.border,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    color: T.ink,
-    backgroundColor: T.canvas,
-    minHeight: 46,
-    fontSize: 14,
-  },
 });
