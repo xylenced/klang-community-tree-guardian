@@ -20,7 +20,7 @@
       ]
     ],
     "android": {
-      "package": "com.klang.treeguardian",
+      "package": "com.pclhcuogcs.klangtreeguardian",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#FFFFFF"
@@ -33,7 +33,7 @@
       ]
     },
     "ios": {
-      "bundleIdentifier": "com.klang.treeguardian"
+      "bundleIdentifier": "com.pclhcuogcs.klangtreeguardian"
     },
     "web": {
       "output": "single",
